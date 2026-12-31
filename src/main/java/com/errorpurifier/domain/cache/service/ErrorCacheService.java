@@ -34,6 +34,19 @@ public class ErrorCacheService {
 
     private static final String DEFAULT_PROCESS_TEMPLATE = """
             다음은 개발자 콘솔에서 추출·정제한 오류 정보입니다.
+            제공된 프로젝트 환경을 전제로 원인, 확인 방법, 수정안을 설명하세요.
+            추측이 필요한 경우에는 추측임을 분명히 밝히고, 로그에 없는 민감정보는 요구하지 마세요.
+
+            [프로젝트 환경]
+            {project_context}
+
+            [정제된 오류 로그]
+            {refined_log}
+            """;
+
+    // 구버전이 저장한 기본 템플릿 전체와 일치할 때만 교체해 사용자 템플릿을 보존한다.
+    private static final String LEGACY_DEFAULT_PROCESS_TEMPLATE = """
+            다음은 개발자 콘솔에서 추출·정제한 오류 정보입니다.
             제공된 프로젝트 환경을 전제로 원인, 확인 방법, 수정안을 한국어로 설명하세요.
             추측이 필요한 경우에는 추측임을 분명히 밝히고, 로그에 없는 민감정보는 요구하지 마세요.
             답변 마지막에 실제 판단에 사용한 로그 줄을 `근거 로그: [L001, L002]` 형식으로 적으세요.
@@ -83,6 +96,9 @@ public class ErrorCacheService {
         String processTemplate;
         if (cacheHit) {
             processTemplate = cache.getProcessTemplate();
+            if (LEGACY_DEFAULT_PROCESS_TEMPLATE.equals(processTemplate)) {
+                processTemplate = DEFAULT_PROCESS_TEMPLATE;
+            }
             cache.increaseHitCount();
         } else {
             processTemplate = DEFAULT_PROCESS_TEMPLATE;
@@ -180,8 +196,8 @@ public class ErrorCacheService {
         if (!template.contains("{refined_log}")) {
             rendered += "\n\n[정제된 오류 로그]\n" + numberedLog;
         }
-        if (!rendered.contains("근거 로그:")) {
-            rendered += "\n\n답변 마지막에 실제 판단에 사용한 로그 줄을 `근거 로그: [L001, L002]` 형식으로 적으세요.";
+        if (!template.contains("근거 로그:") && !template.contains("[L001, L002]")) {
+            rendered += "\n\n답변 마지막에 실제 판단에 사용한 로그 줄을 `[L001, L002]` 형식으로 적고, 제목은 답변 언어에 맞추세요.";
         }
         rendered += "\n\n`Caused by:`와 `Suppressed:`로 시작하는 예외는 누락하지 마세요. "
                 + "각 예외가 근본 원인인지, 2차 증상인지 구분하고 근거 로그 줄을 함께 제시하세요.";
