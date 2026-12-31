@@ -3,3 +3,8 @@ spring:
     import: optional:file:.env[.properties]
   profiles:
     default: dev
+
+logging:
+  level:
+    # MariaDB may include connection credentials in Hibernate's startup JDBC URL.
+    org.hibernate.orm.connections.pooling: WARN

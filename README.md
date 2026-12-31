@@ -6,6 +6,8 @@ IntelliJ IDEA에서 발생한 오류 로그를 정제하고, 사용자가 선택
 
 ## 셀프 호스팅 빠른 시작
 
+> 기존 설치를 업데이트할 때는 백업 후 새 소스에서 `docker compose up -d --build`로 백엔드 이미지를 다시 빌드하세요. 플러그인 업데이트만으로는 서버에 변경이 적용되지 않습니다. 이전 버전의 Hibernate 시작 로그에 DB 비밀번호가 포함됐을 수 있습니다. 로그를 공유하거나 보관했다면 접근 범위를 점검하고 노출 가능성이 있는 DB 비밀번호는 데이터베이스와 실행 설정 양쪽에서 교체하세요.
+
 비용 없이 실행하는 포트폴리오 기본 구성은 Spring Boot 백엔드와 MariaDB를 Docker Compose로 로컬에서 실행합니다. macOS 또는 Windows에서는 [Docker Desktop](https://www.docker.com/products/docker-desktop/)을, Linux에서는 Compose 플러그인이 포함된 Docker Engine을 설치하세요.
 
 1. 이 저장소를 복제하고 저장소 디렉터리로 이동합니다.

@@ -28,7 +28,10 @@ class ErrorPurifierApplicationTests {
     private ErrorCacheRepository errorCacheRepository;
 
     @Test
-    void contextLoads() {
+    void connectionDetailsAreSuppressedAtStartup() {
+        assertThat(org.slf4j.LoggerFactory.getLogger("org.hibernate.orm.connections.pooling").isInfoEnabled())
+                .as("Hibernate connection details may contain database credentials")
+                .isFalse();
     }
 
     @Test
