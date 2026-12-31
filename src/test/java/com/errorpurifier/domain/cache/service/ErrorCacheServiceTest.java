@@ -79,12 +79,42 @@ class ErrorCacheServiceTest {
         assertThat(response.cacheHit()).isFalse();
         assertThat(response.exceptionType()).isEqualTo("java.lang.IllegalStateException");
         assertThat(response.preparedPrompt()).contains("build-tool: gradle", "java: 21", "IllegalStateException", "Sample.java:42");
-        assertThat(response.preparedPrompt()).doesNotContain("Sample.java:#");
+        assertThat(response.preparedPrompt())
+                .containsOnlyOnce("[L001, L002]")
+                .doesNotContain("Sample.java:#", "한국어로", "근거 로그:");
         assertThat(response.cacheKey()).hasSize(64);
         verify(cacheRepository).save(any(ErrorCache.class));
         ArgumentCaptor<HistoryEvent> event = ArgumentCaptor.forClass(HistoryEvent.class);
         verify(eventPublisher).publishEvent(event.capture());
         assertThat(event.getValue().requestType()).isEqualTo("LLM_CALL");
+    }
+
+    @Test
+    void cacheHitRendersLegacyDefaultWithCurrentInstructions() {
+        String legacyTemplate = """
+                다음은 개발자 콘솔에서 추출·정제한 오류 정보입니다.
+                제공된 프로젝트 환경을 전제로 원인, 확인 방법, 수정안을 한국어로 설명하세요.
+                추측이 필요한 경우에는 추측임을 분명히 밝히고, 로그에 없는 민감정보는 요구하지 마세요.
+                답변 마지막에 실제 판단에 사용한 로그 줄을 `근거 로그: [L001, L002]` 형식으로 적으세요.
+
+                [프로젝트 환경]
+                {project_context}
+
+                [정제된 오류 로그]
+                {refined_log}
+                """;
+        ErrorCache cache = ErrorCache.builder().processTemplate(legacyTemplate).build();
+        when(cacheRepository.findByCacheKeyAndIsBlindedFalse(anyString())).thenReturn(Optional.of(cache));
+
+        CacheCheckResponse response = service.preparePrompt(request(), deviceId.toString());
+
+        assertThat(response.cacheHit()).isTrue();
+        assertThat(response.preparedPrompt())
+                .contains("L001 | java.lang.IllegalStateException", "Caused by:", "Suppressed:")
+                .containsOnlyOnce("[L001, L002]")
+                .doesNotContain("한국어로", "근거 로그:");
+        assertThat(cache.getProcessTemplate()).isEqualTo(legacyTemplate);
+        assertThat(cache.getHitCount()).isEqualTo(1);
     }
 
     @Test
@@ -101,8 +131,24 @@ class ErrorCacheServiceTest {
         CacheCheckResponse response = service.preparePrompt(request(), deviceId.toString());
 
         assertThat(response.cacheHit()).isTrue();
-        assertThat(response.preparedPrompt()).contains("환경=", "로그=");
+        assertThat(response.preparedPrompt()).contains("환경=", "로그=", "[L001, L002]").doesNotContain("근거 로그:");
         assertThat(cache.getHitCount()).isEqualTo(1);
+    }
+
+    @Test
+    void preservesLanguageTextInCustomTemplatesLogsAndPlaybooks() {
+        String instruction = "제공된 프로젝트 환경을 전제로 원인, 확인 방법, 수정안을 한국어로 설명하세요.";
+        ErrorCache cache = ErrorCache.builder().processTemplate("Custom: " + instruction + "\n{refined_log}").build();
+        when(cacheRepository.findByCacheKeyAndIsBlindedFalse(anyString())).thenReturn(Optional.of(cache));
+        when(playbookRepository.findByIsActiveTrueOrderByPriorityDesc()).thenReturn(java.util.List.of(
+                DiagnosticPlaybook.builder().name("TEST").matchPattern("IllegalStateException")
+                        .guidance(instruction).priority(100).build()));
+
+        CacheCheckResponse response = service.preparePrompt(new CacheCheckRequest(
+                "java.lang.IllegalStateException: " + instruction, null, Map.of(), Map.of()), deviceId.toString());
+
+        assertThat(response.preparedPrompt()).contains("Custom: " + instruction,
+                "L001 | java.lang.IllegalStateException: " + instruction, "[TEST] " + instruction);
     }
 
     @Test
