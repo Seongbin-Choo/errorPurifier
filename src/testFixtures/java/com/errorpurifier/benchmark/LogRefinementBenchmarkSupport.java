@@ -67,6 +67,10 @@ public final class LogRefinementBenchmarkSupport {
             appendBlock(log, retry, "diagnostic phase " + alphabeticIdentifier(retry), true);
             retry++;
         }
+        // The largest case must also fit the public API's log size limit.
+        if (targetCharacters == 1_000_000) {
+            log.setLength(targetCharacters);
+        }
         return log.toString();
     }
 
