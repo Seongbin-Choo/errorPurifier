@@ -584,15 +584,14 @@ reportCount >= 2 && reportCount > successCount  → 재사용 안 함
 ### 5-9. 프롬프트 조립 (AI에게 보낼 편지 쓰기)
 
 **무엇을 하나요?**
-지금까지 준비한 재료를 합쳐 **완성된 질문지**를 만듭니다.
+백엔드는 로그와 근거 인용 규칙을 조립합니다. 플러그인이 분석 모드에 맞춰 답변 언어를 지정하므로 같은 캐시를 영어와 한국어 환경에서 함께 쓸 수 있습니다. 이전 기본 템플릿은 조회할 때 새 지시문을 적용하며 직접 등록한 템플릿은 그대로 사용합니다.
 
 **최종 프롬프트 구조**
 
 ```text
 다음은 개발자 콘솔에서 추출·정제한 오류 정보입니다.
-제공된 프로젝트 환경을 전제로 원인, 확인 방법, 수정안을 한국어로 설명하세요.
+제공된 프로젝트 환경을 전제로 원인, 확인 방법, 수정안을 설명하세요.
 추측이 필요한 경우에는 추측임을 분명히 밝히고, 로그에 없는 민감정보는 요구하지 마세요.
-답변 마지막에 실제 판단에 사용한 로그 줄을 `근거 로그: [L001, L002]` 형식으로 적으세요.
 
 [프로젝트 환경]                      ← 5-4에서 뽑은 태그
 - build-tool: gradle
@@ -602,6 +601,8 @@ reportCount >= 2 && reportCount > successCount  → 재사용 안 함
 L001 | java.lang.NullPointerException: ...
 L002 |     at com.mycompany.service.UserService.findUser(UserService.java:42)
 L003 | Caused by: java.sql.SQLException: user not found
+
+답변 마지막에 실제 판단에 사용한 로그 줄을 `[L001, L002]` 형식으로 적고, 제목은 답변 언어에 맞추세요.
 
 `Caused by:`와 `Suppressed:`로 시작하는 예외는 누락하지 마세요.
 각 예외가 근본 원인인지, 2차 증상인지 구분하고 근거 로그 줄을 함께 제시하세요.
@@ -1106,7 +1107,7 @@ http://localhost:8080/admin/
 
 ## 10. 테스트와 CI
 
-### 자동 테스트 61개
+### 자동 테스트 74개
 
 ```bash
 ./gradlew test
@@ -1115,7 +1116,7 @@ http://localhost:8080/admin/
 | 테스트 파일 | 개수 | 무엇을 검증하나 |
 | --- | --- | --- |
 | `ApiIntegrationTest` | 15 | 진짜 서버를 띄우고 API를 호출해 전 과정 검증 |
-| `ErrorCacheServiceTest` | 7 | 정제 → 캐시 → 프롬프트 조립 |
+| `ErrorCacheServiceTest` | 9 | 정제, 기존 캐시와 사용자 템플릿 처리, 근거 인용 형식 |
 | `LogPromptRefinerTest` | 7 | 규칙 적용, 판정, 자르기 |
 | `RequestHistoryCursorPagingTest` | 4 | 커서 페이징이 동점 정렬에서 행을 빠뜨리거나 중복하지 않는지, 잘못된 커서·범위 밖 또는 숫자가 아닌 size 거부 |
 | `ParsingAuditCursorPagingTest` | 4 | 감사 로그 커서 페이징이 동점 정렬에서 행을 빠뜨리거나 중복하지 않는지, 잘못된 커서·범위 밖 또는 숫자가 아닌 size 거부 |
@@ -1123,7 +1124,8 @@ http://localhost:8080/admin/
 | `LogParsingRuleServiceTest` | 3 | 규칙 CRUD, 중복 검사 |
 | `AdminAccessServiceTest` | 3 | 관리자 토큰 검증 |
 | `ErrorPurifierApplicationTests` | 3 | 스프링 컨텍스트 로딩 |
-| `SensitiveDataSanitizerTest` | 2 | 비밀 마스킹 |
+| `SensitiveDataSanitizerTest` | 9 | 비밀 마스킹 |
+| `LogRefinementBenchmarkSupportTest` | 4 | 벤치마크 입력과 정제 결과 검증 |
 | `DeviceRequestLimiterTest` | 2 | 하루/폭주 한도 |
 | `GlobalExceptionHandlerTest` | 2 | 오류 응답 형식 |
 | `HealthServiceTest` | 2 | DB 연결 확인 |
@@ -1132,7 +1134,7 @@ http://localhost:8080/admin/
 | `UtcTimestampPersistenceIntegrationTest` | 1 | 저장된 시간이 UTC인지 |
 | `ErrorPurifierApplicationTimezoneTest` | 1 | 애플리케이션 기본 시간대가 UTC인지 |
 
-테스트는 **H2**라는 메모리 DB에서 돌아갑니다. 진짜 MariaDB가 없어도 됩니다.
+`ErrorPurifierApplicationTests` 3개는 `DB_USERNAME`과 `DB_PASSWORD` 환경변수가 있을 때만 실행합니다. 별도 테스트 DB를 준비하세요. 나머지 테스트는 MariaDB 없이 실행할 수 있습니다.
 
 ### CI (GitHub Actions)
 
